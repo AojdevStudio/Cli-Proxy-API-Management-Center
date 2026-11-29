@@ -1,0 +1,171 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "import", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "env": {
+    "browser": true,
+    "es2020": true
+  },
+  "ignorePatterns": ["dist"],
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    // Ported from eslint.config.js: @eslint/js recommended.
+    "for-direction": "error",
+    "no-async-promise-executor": "error",
+    "no-case-declarations": "error",
+    "no-compare-neg-zero": "error",
+    "no-cond-assign": "error",
+    "no-constant-binary-expression": "error",
+    "no-constant-condition": "error",
+    "no-control-regex": "error",
+    "no-debugger": "error",
+    "no-delete-var": "error",
+    "no-dupe-else-if": "error",
+    "no-duplicate-case": "error",
+    "no-empty": "error",
+    "no-empty-character-class": "error",
+    "no-empty-pattern": "error",
+    "no-empty-static-block": "error",
+    "no-ex-assign": "error",
+    "no-extra-boolean-cast": "error",
+    "no-fallthrough": "error",
+    "no-global-assign": "error",
+    "no-invalid-regexp": "error",
+    "no-irregular-whitespace": "error",
+    "no-loss-of-precision": "error",
+    "no-misleading-character-class": "error",
+    "no-nonoctal-decimal-escape": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-self-assign": "error",
+    "no-shadow-restricted-names": "error",
+    "no-sparse-arrays": "error",
+    "no-unassigned-vars": "error",
+    "no-unexpected-multiline": "error",
+    "no-unsafe-finally": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-unused-labels": "error",
+    "no-unused-private-class-members": "error",
+    "no-useless-backreference": "error",
+    "no-useless-catch": "error",
+    "no-useless-escape": "error",
+    "preserve-caught-error": "error",
+    "require-yield": "error",
+    "use-isnan": "error",
+    "valid-typeof": "error",
+
+    // Ported from eslint.config.js: typescript-eslint recommended and the local overrides.
+    "no-var": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "no-array-constructor": "error",
+    "no-unused-expressions": "error",
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }],
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-this-alias": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-declaration-merging": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-namespace-keyword": "error",
+    "typescript/triple-slash-reference": "error",
+
+    // Ported from eslint.config.js: eslint-plugin-react-hooks recommended and react-refresh.
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/static-components": "error",
+    "react/use-memo": "error",
+    "react/preserve-manual-memoization": "error",
+    "react/incompatible-library": "warn",
+    "react/immutability": "error",
+    "react/globals": "error",
+    "react/refs": "error",
+    "react/error-boundaries": "error",
+    "react/purity": "error",
+    "react/set-state-in-render": "error",
+    "react/unsupported-syntax": "warn",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    // Pages in this app intentionally start async data loads from effects. Those loaders
+    // synchronously expose their loading state before awaiting the Management API.
+    "react/set-state-in-effect": "off",
+
+    // Category rules turned off. Each one flags code that upstream owns or the vendored
+    // .dev/pr-kit, so a fix here would conflict with the next sync. Fix at the source first.
+    // The app uses the automatic JSX runtime ("jsx": "react-jsx"), so React need not be in scope.
+    "react/react-in-jsx-scope": "off",
+    // Stricter twin of react/exhaustive-deps. It flags deps that re-run effects on purpose.
+    "react/exhaustive-effect-dependencies": "off",
+    // Flags editable input buffers that sync from a prop on purpose.
+    "react/no-deriving-state-in-effects": "off",
+    // Sequential awaits are intended: paged reads and ordered test steps.
+    "no-await-in-loop": "off",
+    // toSorted and toReversed need ES2023. tsconfig targets ES2020.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // 65 upstream sites. Moving closures changes upstream structure.
+    "unicorn/consistent-function-scoping": "off",
+    // 42 upstream sites. Renames across upstream files.
+    "no-shadow": "off",
+    // Perf hints across upstream data transforms. No measured hot path.
+    "oxc/no-map-spread": "off",
+    "oxc/no-accumulating-spread": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/prefer-set-has": "off",
+    "react/jsx-no-constructed-context-values": "off",
+    "react/no-object-type-as-default-prop": "off",
+    // Upstream UI markup. These need design review upstream, not a lint-migration fix.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/label-has-associated-control": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/role-supports-aria-props": "off",
+    "jsx-a11y/interactive-supports-focus": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off",
+    "jsx-a11y/control-has-associated-label": "off",
+    "react/iframe-missing-sandbox": "off",
+    "react/no-array-index-key": "off",
+    // Side-effect CSS imports and test setup imports are intended.
+    "import/no-unassigned-import": "off",
+    // axios.create and i18n.use are the documented default-export APIs.
+    "import/no-named-as-default-member": "off",
+    // Small upstream patterns that are correct as written.
+    "no-new": "off",
+    "no-useless-concat": "off",
+    "no-underscore-dangle": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-instanceof-builtins": "off",
+    "unicorn/no-array-fill-with-reference-type": "off",
+    // False positive: [...map] copies before the loop deletes from the same map.
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-array-find": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "react/no-children-prop": "off"
+  },
+  "overrides": [
+    {
+      // Date.now() here runs inside the async loader, not during render.
+      "files": ["src/features/logs/hooks/useLogStream.ts"],
+      "rules": {
+        "react/purity": "off"
+      }
+    }
+  ]
+}

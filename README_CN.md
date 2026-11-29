@@ -120,7 +120,7 @@ bun run dev
 | `bun run build` | TypeScript 编译与生产构建 |
 | `bun run preview` | 本地预览构建产物 |
 | `bun run test` | 运行 Bun 测试 |
-| `bun run lint` | 运行 ESLint，警告不视为失败 |
+| `bun run lint` | 运行 Oxlint，警告不视为失败 |
 | `bun run type-check` | 运行 `tsc --noEmit` |
 | `bun run verify` | 运行测试、lint 与构建 |
 | `bun run format` | 使用 Prettier 格式化源文件 |

@@ -120,7 +120,7 @@ Open `http://localhost:5173` and connect to your backend instance.
 | `bun run build` | TypeScript compilation + production build |
 | `bun run preview` | Serve the build locally |
 | `bun run test` | Run Bun tests |
-| `bun run lint` | Run ESLint; warnings are not treated as failures |
+| `bun run lint` | Run Oxlint; warnings are not treated as failures |
 | `bun run type-check` | Run `tsc --noEmit` |
 | `bun run verify` | Run tests, lint, and build |
 | `bun run format` | Format source files with Prettier |
