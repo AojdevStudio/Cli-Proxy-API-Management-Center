@@ -21,7 +21,8 @@
     "no-case-declarations": "error",
     "no-compare-neg-zero": "error",
     "no-cond-assign": "error",
-    "no-constant-binary-expression": "error",
+    // ESLint's rule never checks relational comparisons, so keep that off.
+    "no-constant-binary-expression": ["error", { "checkRelationalComparisons": false }],
     "no-constant-condition": "error",
     "no-control-regex": "error",
     "no-debugger": "error",
@@ -59,6 +60,8 @@
     "require-yield": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
+    // Oxlint files this rule under nursery, so the categories do not turn it on.
+    "no-useless-assignment": "error",
 
     // Ported from eslint.config.js: typescript-eslint recommended and the local overrides.
     "no-var": "error",
@@ -67,7 +70,8 @@
     "prefer-spread": "error",
     "no-array-constructor": "error",
     "no-unused-expressions": "error",
-    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }],
+    // typescript-eslint reports values used only as types. Oxlint needs the flag for that.
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "reportVarsOnlyUsedAsTypes": true }],
     "typescript/ban-ts-comment": "error",
     "typescript/no-duplicate-enum-values": "error",
     "typescript/no-empty-object-type": "error",
@@ -87,6 +91,9 @@
     "typescript/triple-slash-reference": "error",
 
     // Ported from eslint.config.js: eslint-plugin-react-hooks recommended and react-refresh.
+    // Not ported: react-hooks/config and react-hooks/gating check React Compiler options, and
+    // this repo sets none. Oxlint has neither rule. no-octal and no-dupe-args are parse errors
+    // in modules. no-undef is off for TypeScript files in typescript-eslint recommended.
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
     "react/static-components": "error",
@@ -105,13 +112,13 @@
     // synchronously expose their loading state before awaiting the Management API.
     "react/set-state-in-effect": "off",
 
-    // Category rules turned off. Each one flags code that upstream owns or the vendored
-    // .dev/pr-kit, so a fix here would conflict with the next sync. Fix at the source first.
+    // Category rules turned off. Most hits sit in upstream files, where a fix conflicts with the
+    // next upstream sync. Fork-only hits are named in each reason. Fix at the source first.
     // The app uses the automatic JSX runtime ("jsx": "react-jsx"), so React need not be in scope.
     "react/react-in-jsx-scope": "off",
     // Stricter twin of react/exhaustive-deps. It flags deps that re-run effects on purpose.
     "react/exhaustive-effect-dependencies": "off",
-    // Flags editable input buffers that sync from a prop on purpose.
+    // Flags editable buffers seeded from page-size state and route params on purpose.
     "react/no-deriving-state-in-effects": "off",
     // Sequential awaits are intended: paged reads and ordered test steps.
     "no-await-in-loop": "off",
@@ -122,7 +129,8 @@
     "unicorn/consistent-function-scoping": "off",
     // 42 upstream sites. Renames across upstream files.
     "no-shadow": "off",
-    // Perf hints across upstream data transforms. No measured hot path.
+    // Perf hints across upstream data transforms, the fork's quota verification script, and the
+    // fork's page transition layers. No measured hot path.
     "oxc/no-map-spread": "off",
     "oxc/no-accumulating-spread": "off",
     "unicorn/no-useless-fallback-in-spread": "off",
@@ -144,7 +152,7 @@
     "react/no-array-index-key": "off",
     // Side-effect CSS imports and test setup imports are intended.
     "import/no-unassigned-import": "off",
-    // axios.create and i18n.use are the documented default-export APIs.
+    // axios.create, axios.isAxiosError, and i18n.use are the documented default-export APIs.
     "import/no-named-as-default-member": "off",
     // Small upstream patterns that are correct as written.
     "no-new": "off",
@@ -153,10 +161,13 @@
     "unicorn/no-new-array": "off",
     "unicorn/no-instanceof-builtins": "off",
     "unicorn/no-array-fill-with-reference-type": "off",
-    // False positive: [...map] copies before the loop deletes from the same map.
+    // False positive in the fork's quota verification script: [...map] copies the map before
+    // the loop deletes from it. The other hit is an upstream test.
     "unicorn/no-useless-spread": "off",
+    // Only hits are in the vendored .dev/pr-kit. Its fixes belong in the kit source.
     "unicorn/prefer-array-find": "off",
     "unicorn/prefer-string-starts-ends-with": "off",
+    // The upstream test passes a render-prop function as children on purpose.
     "react/no-children-prop": "off"
   },
   "overrides": [
