@@ -113,7 +113,7 @@
     "react/set-state-in-effect": "off",
 
     // Category rules turned off. Most hits sit in upstream files, where a fix conflicts with the
-    // next upstream sync. Some rules also hit fork files or the vendored .dev/pr-kit, where the
+    // next upstream sync. Some rules also hit fork files, where the
     // fix is not small. Fix at the source first, then turn the rule back on.
     // The app uses the automatic JSX runtime ("jsx": "react-jsx"), so React need not be in scope.
     "react/react-in-jsx-scope": "off",
@@ -165,7 +165,7 @@
     // False positive in the fork's quota verification script: [...map] copies the map before
     // the loop deletes from it. The other hit is an upstream test.
     "unicorn/no-useless-spread": "off",
-    // Only hits are in the vendored .dev/pr-kit. Its fixes belong in the kit source.
+    // Rule stays off; its only hits were in a kit that has since been removed.
     "unicorn/prefer-array-find": "off",
     "unicorn/prefer-string-starts-ends-with": "off",
     // The upstream test passes a render-prop function as children on purpose.
