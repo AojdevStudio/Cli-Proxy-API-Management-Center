@@ -1,4 +1,13 @@
-import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from 'bun:test';
 import axios from 'axios';
 import { apiClient } from '@/services/api/client';
 import { LegacyBackendError } from '@/services/api/legacyBackendProbe';
@@ -30,12 +39,16 @@ afterAll(() => {
   if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
   else Reflect.deleteProperty(globalThis, 'window');
 });
+// Each test starts signed out whatever an earlier file in the same Bun process left behind.
+const signOut = () =>
+  useAuthStore.setState({ isAuthenticated: false, connectionStatus: 'disconnected' });
+beforeEach(signOut);
 afterEach(() => {
   spies.splice(0).forEach((spy) => spy.mockRestore());
   // Zustand replaces its state object; mockRestore alone can leave the mocked action in new states.
   useConfigStore.setState({ fetchConfig: originalFetchConfig });
   apiClient.setConfig({ apiBase: '', managementKey: '' });
-  useAuthStore.setState({ isAuthenticated: false, connectionStatus: 'disconnected' });
+  signOut();
 });
 
 const credentials = {

@@ -30,6 +30,8 @@ beforeEach(() => {
 
 afterEach(() => {
   stopPersistence();
+  // Bun runs every test file in one process, so a signed-in store here leaks into later files.
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
   if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
   else Reflect.deleteProperty(globalThis, 'localStorage');
 });
