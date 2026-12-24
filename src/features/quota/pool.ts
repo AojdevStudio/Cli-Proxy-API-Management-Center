@@ -5,33 +5,43 @@
 
 import { HOUR_MS } from '@/utils/time/durations';
 
-export type PoolProvider = 'claude' | 'codex';
+export const POOL_PROVIDERS = ['claude', 'codex', 'antigravity', 'xai', 'kimi'] as const;
+export type PoolProvider = (typeof POOL_PROVIDERS)[number];
 
 /** The window each provider's pool is measured on, by the id its data layer emits. */
 export const POOL_WINDOW_ID: Record<PoolProvider, string> = {
   claude: 'seven-day',
   codex: 'weekly',
+  antigravity: 'gemini-models',
+  xai: 'weekly',
+  kimi: 'summary',
 };
 
-export type PoolModel = 'all' | 'fable';
+export type PoolModel = 'all' | 'fable' | 'gemini' | 'claude_gpt';
 
 export interface PoolModelWindow {
   model: PoolModel;
   windowId: string;
-  /** The usage reader records only the all-models weekly window. */
+  /** The usage reader records only the first weekly window per provider. */
   recorded: boolean;
 }
 
-/** The pools each provider offers, the all-models pool first. */
+/** The pools each provider offers, the recorded pool first. */
 export const POOL_MODELS: Record<PoolProvider, readonly [PoolModelWindow, ...PoolModelWindow[]]> = {
   claude: [
     { model: 'all', windowId: POOL_WINDOW_ID.claude, recorded: true },
     { model: 'fable', windowId: 'seven-day-fable', recorded: false },
   ],
   codex: [{ model: 'all', windowId: POOL_WINDOW_ID.codex, recorded: true }],
+  antigravity: [
+    { model: 'gemini', windowId: POOL_WINDOW_ID.antigravity, recorded: true },
+    { model: 'claude_gpt', windowId: 'claude-and-gpt-models', recorded: false },
+  ],
+  xai: [{ model: 'all', windowId: POOL_WINDOW_ID.xai, recorded: true }],
+  kimi: [{ model: 'all', windowId: POOL_WINDOW_ID.kimi, recorded: true }],
 };
 
-const WEEK_HOURS = 168;
+export const WEEK_HOURS = 168;
 
 export interface PoolLogin {
   id: string;
@@ -90,7 +100,7 @@ export interface PoolProjectionOptions {
   burnPercentPerHour: number;
 }
 
-interface WindowLike {
+export interface WindowLike {
   id: string;
   usedPercent: number | null;
   resetAtMs?: number | null;

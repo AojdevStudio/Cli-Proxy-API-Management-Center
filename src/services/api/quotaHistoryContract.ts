@@ -1,5 +1,5 @@
 /** Usage-reader wire contract. Times are ISO 8601 UTC strings. */
-export type QuotaHistoryProvider = 'claude' | 'codex';
+export type QuotaHistoryProvider = 'claude' | 'codex' | 'antigravity' | 'xai' | 'kimi';
 
 export type QuotaHistoryRange = '24h' | '7d' | '14d';
 

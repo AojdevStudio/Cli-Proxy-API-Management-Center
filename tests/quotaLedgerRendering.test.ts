@@ -6,9 +6,18 @@ import { QuotaLedger } from '@/features/quota/ledger/QuotaLedger';
 import type { QuotaFileEntry } from '@/features/quota/logic';
 import type { QuotaCardState } from '@/features/quota/providers';
 import type { QuotaHistory } from '@/features/quota/history';
-import { formatMonthDay, formatWeekdayTime } from '@/features/quota/ledger/ledgerModel';
+import {
+  formatMonthDay,
+  formatWeekdayTime,
+  isLedgerProvider,
+} from '@/features/quota/ledger/ledgerModel';
 import { timelineSpan } from '@/features/quota/quotaTimelineModel';
 import type { ClaudeQuotaState, CodexQuotaState } from '@/types';
+import {
+  buildAntigravityQuotaGroups,
+  buildKimiQuotaRows,
+  buildXaiBillingSummary,
+} from '@/utils/quota/builders';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@/utils/time/durations';
 
 const now = Date.now();
@@ -112,17 +121,56 @@ const codexQuotas: Record<string, QuotaCardState> = {
   'codex-2.json': codexQuota(70),
 };
 
+const resetTime = new Date(now + DAY_MS).toISOString();
+const poolOnly = (['antigravity', 'xai', 'kimi'] as const).map((type): QuotaFileEntry => ({
+  file: { name: type + '.json', type },
+  type,
+}));
+const [antigravity, xai, kimi] = poolOnly;
+const otherQuotas = {
+  'antigravity.json': {
+    status: 'success',
+    groups: buildAntigravityQuotaGroups({
+      groups: [
+        {
+          displayName: 'Gemini Models',
+          buckets: [{ window: 'weekly', remainingFraction: 0.82, resetTime }],
+        },
+        {
+          displayName: 'Claude and GPT models',
+          buckets: [{ window: 'weekly', remainingFraction: 0.31, resetTime }],
+        },
+      ],
+    }),
+  },
+  'xai.json': {
+    status: 'success',
+    billing: buildXaiBillingSummary({
+      currentPeriod: { type: 'weekly', end: resetTime },
+      creditUsagePercent: 23,
+    }),
+  },
+  'kimi.json': {
+    status: 'success',
+    rows: buildKimiQuotaRows({ usage: { used: 30, limit: 120, reset_time: resetTime } }),
+  },
+} as const;
+
 const render = (
   page: readonly QuotaFileEntry[] = entries,
   history?: QuotaHistory,
-  pool: readonly QuotaFileEntry[] = [...entries, disabledEntry]
+  pool: readonly QuotaFileEntry[] = [...entries, disabledEntry],
+  other: Record<string, QuotaCardState> = otherQuotas
 ) =>
   renderToStaticMarkup(
     createElement(QuotaLedger, {
       entries: page,
       poolEntries: pool,
-      history: history ? { claude: history } : {},
-      quotaFor: (entry: QuotaFileEntry) => quotas[entry.file.name] ?? codexQuotas[entry.file.name],
+      history: history
+        ? { claude: history }
+        : { antigravity: 'unsupported', xai: 'unsupported', kimi: 'unsupported' },
+      quotaFor: (entry: QuotaFileEntry) =>
+        quotas[entry.file.name] ?? codexQuotas[entry.file.name] ?? other[entry.file.name],
       resolvedTheme: 'light',
       canUseActions: true,
       resettingQuotaName: null,
@@ -137,6 +185,79 @@ beforeAll(async () => {
 });
 
 describe('QuotaLedger', () => {
+  test('orders all five charts and leaves the three new providers in the detail grid', () => {
+    const all = [kimi, xai, antigravity, ...codexEntries, ...entries];
+    const markup = render(all, undefined, all);
+    expect(
+      [...markup.matchAll(/<section[^>]*aria-label="([^"]+) pool"/g)].map((m) => m[1])
+    ).toEqual(['Claude', 'Codex', 'Antigravity', 'xAI', 'Kimi']);
+    expect(markup.match(/<table/g)).toHaveLength(2);
+    expect(all.filter((entry) => !isLedgerProvider(entry.type))).toEqual([kimi, xai, antigravity]);
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>Gemini Models 82%</);
+    expect(markup).toMatch(/aria-pressed="false"[^>]*>Claude and GPT models 31%</);
+  });
+
+  test('the xAI tab alone shows controls and resets even when history is unsupported', () => {
+    const markup = render([xai], undefined, poolOnly);
+    expect(markup).toContain('aria-label="Pool chart controls"');
+    expect(markup).toContain('aria-label="xAI pool"');
+    expect(markup).not.toContain('Kimi pool');
+    expect(markup).toContain('>1 login<');
+    expect(markup).toContain('77%');
+    expect(markup).toContain('Not enough history');
+    expect(markup).toContain('Projected, resets only');
+    expect(markup).toContain('>+23%<');
+    expect(markup).not.toContain('bad_provider');
+    expect(markup).not.toContain('<table');
+  });
+
+  test('labels the remaining Antigravity pool when only Claude and GPT have a reset', () => {
+    const groups = buildAntigravityQuotaGroups({
+      groups: [
+        { displayName: 'Gemini Models', buckets: [{ window: 'weekly', remainingFraction: 0.82 }] },
+        {
+          displayName: 'Claude and GPT models',
+          buckets: [{ window: 'weekly', remainingFraction: 0.31, resetTime }],
+        },
+      ],
+    });
+    const markup = render([antigravity], undefined, [antigravity], {
+      'antigravity.json': { ...otherQuotas['antigravity.json'], groups },
+    });
+    expect(markup).toContain('>31%<');
+    expect(markup).toContain('Not recorded for Claude and GPT models');
+    expect(markup).not.toContain('Fable');
+    expect(markup).not.toContain('Gemini');
+    expect(markup).not.toContain('aria-label="Pool models"');
+  });
+
+  test('skips monthly xAI, absent Kimi weekly usage and Antigravity without resets', () => {
+    const monthly = buildXaiBillingSummary({
+      monthlyLimit: 1000,
+      used: 250,
+      billingPeriodEnd: resetTime,
+    });
+    expect(monthly?.periodType).toBe('monthly');
+    const rows = buildKimiQuotaRows({
+      limits: [
+        { window: { duration: 300 }, detail: { used: 10, limit: 40, reset_time: resetTime } },
+      ],
+      usages: { limit_month_total: { used_ratio: 0.2, reset_time: resetTime } },
+    });
+    expect(rows).toHaveLength(2);
+    const groups = buildAntigravityQuotaGroups({
+      groups: [
+        { displayName: 'Gemini Models', buckets: [{ window: 'weekly', remainingFraction: 0.82 }] },
+      ],
+    });
+    const missing = {
+      'xai.json': { ...otherQuotas['xai.json'], billing: monthly },
+      'kimi.json': { ...otherQuotas['kimi.json'], rows },
+      'antigravity.json': { ...otherQuotas['antigravity.json'], groups },
+    };
+    expect(render(poolOnly, undefined, poolOnly, missing)).toBe('');
+  });
+
   test('heads the provider panel with the pool, its cap, and the next reset', () => {
     const markup = render();
     expect(markup).toContain('128%');

@@ -1,19 +1,15 @@
-/**
- * Ledger layout and row data, React-free.
- *
- * The ledger draws only providers whose weekly windows make a pool. Each one
- * names its two limit columns by the window ids its data layer emits.
- */
-
 import type { TFunction } from 'i18next';
-import type { ClaudeQuotaState, CodexQuotaState } from '@/types';
 import { getQuotaCacheKey, getQuotaDisplayName } from '@/utils/quota/identity';
 import { normalizeRecentRequestAuthIndex } from '@/utils/recentRequests';
 import { MINUTE_MS } from '@/utils/time/durations';
 import type { QuotaFileEntry } from '../logic';
 import type { QuotaCardState } from '../providers';
-import type { QuotaProviderType } from '../providers/types';
+import type { QuotaProviderType, QuotaStore } from '../providers/types';
 import {
+  POOL_PROVIDERS,
+  POOL_WINDOW_ID,
+  WEEK_HOURS,
+  type WindowLike,
   poolCredentialOf,
   summarizePool,
   type PoolCredential,
@@ -21,10 +17,9 @@ import {
   type PoolSummary,
 } from '../pool';
 
-/** Ledger panels in page order. */
-export const LEDGER_PROVIDERS: readonly PoolProvider[] = ['claude', 'codex'];
+export type LedgerProvider = 'claude' | 'codex';
 
-export const isLedgerProvider = (type: QuotaProviderType): type is PoolProvider =>
+export const isLedgerProvider = (type: QuotaProviderType): type is LedgerProvider =>
   type === 'claude' || type === 'codex';
 
 export interface LedgerColumn {
@@ -32,7 +27,7 @@ export interface LedgerColumn {
   labelKey: string;
 }
 
-export const LEDGER_COLUMNS: Record<PoolProvider, readonly [LedgerColumn, LedgerColumn]> = {
+export const LEDGER_COLUMNS: Record<LedgerProvider, readonly [LedgerColumn, LedgerColumn]> = {
   claude: [
     { windowId: 'seven-day', labelKey: 'claude_quota.seven_day' },
     { windowId: 'seven-day-fable', labelKey: 'claude_quota.seven_day_fable' },
@@ -46,22 +41,70 @@ export const LEDGER_COLUMNS: Record<PoolProvider, readonly [LedgerColumn, Ledger
 /** A limit under this much left reads "Low". */
 export const LOW_LEFT_PERCENT = 15;
 
-export type LedgerEntry =
-  | { provider: 'claude'; entry: QuotaFileEntry; quota: ClaudeQuotaState | undefined }
-  | { provider: 'codex'; entry: QuotaFileEntry; quota: CodexQuotaState | undefined };
+export type PoolEntry = {
+  [P in PoolProvider]: {
+    provider: P;
+    entry: QuotaFileEntry;
+    quota: QuotaStore[`${P}Quota`][string] | undefined;
+  };
+}[PoolProvider];
+
+export type LedgerEntry = Extract<PoolEntry, { provider: LedgerProvider }>;
 
 /** The quota store erases provider state types. The entry's provider restores them, here only. */
-export function toLedgerEntry(
+export function toPoolEntry(
   entry: QuotaFileEntry,
   quota: QuotaCardState | undefined
-): LedgerEntry | null {
-  if (entry.type === 'claude') {
-    return { provider: 'claude', entry, quota: quota as ClaudeQuotaState | undefined };
+): PoolEntry | null {
+  const provider = POOL_PROVIDERS.find((candidate) => candidate === entry.type);
+  return provider ? ({ provider, entry, quota } as PoolEntry) : null;
+}
+
+function poolWindows({ provider, quota }: PoolEntry): readonly WindowLike[] {
+  if (!quota) return [];
+  switch (provider) {
+    case 'claude':
+    case 'codex':
+      return quota.windows;
+    case 'antigravity':
+      return quota.groups.flatMap(({ id, buckets }) => {
+        const weekly = buckets.find((bucket) => bucket.periodHours === WEEK_HOURS);
+        return weekly
+          ? [
+              {
+                id,
+                usedPercent: 100 - weekly.remainingFraction * 100,
+                resetAtMs: weekly.resetAtMs,
+                periodHours: weekly.periodHours,
+              },
+            ]
+          : [];
+      });
+    case 'kimi': {
+      const row = quota.rows.find(({ id }) => id === POOL_WINDOW_ID.kimi);
+      if (!row || row.limit <= 0 || row.periodHours !== WEEK_HOURS) return [];
+      return [
+        {
+          id: row.id,
+          usedPercent: (row.used / row.limit) * 100,
+          resetAtMs: row.resetAtMs,
+          periodHours: row.periodHours,
+        },
+      ];
+    }
+    case 'xai': {
+      const { billing } = quota;
+      if (billing?.periodType !== 'weekly') return [];
+      return [
+        {
+          id: POOL_WINDOW_ID.xai,
+          usedPercent: billing.usagePercent,
+          resetAtMs: billing.resetAtMs,
+          periodHours: billing.periodHours,
+        },
+      ];
+    }
   }
-  if (entry.type === 'codex') {
-    return { provider: 'codex', entry, quota: quota as CodexQuotaState | undefined };
-  }
-  return null;
 }
 
 export interface LedgerLimit {
@@ -83,7 +126,7 @@ export function ledgerLimit(ledger: LedgerEntry, windowId: string): LedgerLimit 
 
 /** The pool of one provider's enabled logins on one window as of `nowMs`. */
 export function ledgerPool(
-  entries: readonly LedgerEntry[],
+  entries: readonly PoolEntry[],
   windowId: string,
   nowMs: number
 ): PoolSummary {
@@ -97,7 +140,7 @@ export function ledgerPool(
           name: getQuotaDisplayName(ledger.entry.file),
           authIndex: normalizeRecentRequestAuthIndex(ledger.entry.file.authIndex),
         },
-        ledger.quota?.windows ?? []
+        poolWindows(ledger)
       )
     );
   const loaded = credentials.filter((credential): credential is PoolCredential => !!credential);

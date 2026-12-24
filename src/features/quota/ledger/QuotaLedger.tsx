@@ -1,18 +1,19 @@
-/**
- * Ledger view of the quota page: per provider, a ledger of its logins and a
- * pool card. Providers without a weekly pool stay on the card grid.
- */
-
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useNow } from '@/hooks/useNow';
 import type { ResolvedTheme } from '@/types';
 import { TYPE_COLORS } from '@/utils/quota';
 import type { QuotaFileEntry } from '../logic';
-import type { QuotaHistory } from '../history';
+import type { PoolHistory } from '../history';
 import type { QuotaCardState } from '../providers';
-import { POOL_MODELS, type PoolProvider } from '../pool';
+import { POOL_MODELS, POOL_PROVIDERS, type PoolProvider } from '../pool';
 import { timelineSpan } from '../quotaTimelineModel';
-import { LEDGER_PROVIDERS, ledgerPool, toLedgerEntry, type LedgerEntry } from './ledgerModel';
+import {
+  isLedgerProvider,
+  ledgerPool,
+  toPoolEntry,
+  type PoolEntry,
+  type LedgerEntry,
+} from './ledgerModel';
 import { LedgerPanel, type LedgerActions } from './LedgerPanel';
 import { PoolCard, type CardPool } from './PoolCard';
 import { PoolControlsBar } from './PoolControlsBar';
@@ -24,7 +25,7 @@ export interface QuotaLedgerProps extends LedgerActions {
   entries: readonly QuotaFileEntry[];
   /** Every login on the file list. A pool sums its provider's enabled logins on any page. */
   poolEntries: readonly QuotaFileEntry[];
-  history: Partial<Record<PoolProvider, QuotaHistory>>;
+  history: Partial<Record<PoolProvider, PoolHistory>>;
   quotaFor: (entry: QuotaFileEntry) => QuotaCardState | undefined;
   resolvedTheme: ResolvedTheme;
   /** Injectable for tests and screenshots. Defaults to the shared minute clock. */
@@ -49,28 +50,32 @@ export function QuotaLedger({
   );
 
   const groups = useMemo(() => {
-    const ledgersOf = (list: readonly QuotaFileEntry[]) =>
+    const poolEntriesOf = (list: readonly QuotaFileEntry[]) =>
       list
-        .map((entry) => toLedgerEntry(entry, quotaFor(entry)))
-        .filter((ledger): ledger is LedgerEntry => ledger !== null);
-    const rows = ledgersOf(entries);
-    const pooled = ledgersOf(poolEntries);
-    return LEDGER_PROVIDERS.map((provider) => {
-      const members = pooled.filter((ledger) => ledger.provider === provider);
-      const pools = POOL_MODELS[provider].map(({ model, windowId, recorded }) => ({
-        model,
-        recordedByReader: recorded,
-        pool: ledgerPool(members, windowId, now),
-      }));
-      return {
-        provider,
-        ledgers: rows.filter((ledger) => ledger.provider === provider),
-        pool: pools[0].pool,
-        cardPools: pools.flatMap(({ pool, ...rest }): CardPool[] =>
-          pool.nextReset ? [{ ...rest, pool, nextReset: pool.nextReset }] : []
-        ),
-      };
-    }).filter((group) => group.ledgers.length > 0);
+        .map((entry) => toPoolEntry(entry, quotaFor(entry)))
+        .filter((member): member is PoolEntry => member !== null);
+    const rows = poolEntriesOf(entries).filter((row): row is LedgerEntry =>
+      isLedgerProvider(row.provider)
+    );
+    const pooled = poolEntriesOf(poolEntries);
+    return POOL_PROVIDERS.filter((provider) => entries.some((entry) => entry.type === provider))
+      .map((provider) => {
+        const members = pooled.filter((ledger) => ledger.provider === provider);
+        const pools = POOL_MODELS[provider].map(({ model, windowId, recorded }) => ({
+          model,
+          recordedByReader: recorded,
+          pool: ledgerPool(members, windowId, now),
+        }));
+        return {
+          provider,
+          ledgers: rows.filter((row) => row.provider === provider),
+          pool: pools[0].pool,
+          cardPools: pools.flatMap(({ pool, ...rest }): CardPool[] =>
+            pool.nextReset ? [{ ...rest, pool, nextReset: pool.nextReset }] : []
+          ),
+        };
+      })
+      .filter((group) => group.ledgers.length > 0 || group.cardPools.length > 0);
   }, [entries, poolEntries, quotaFor, now]);
 
   if (groups.length === 0) return null;
@@ -94,7 +99,15 @@ export function QuotaLedger({
             className={styles.group}
             style={{ '--ledger-accent': accent } as CSSProperties}
           >
-            <LedgerPanel provider={provider} ledgers={ledgers} pool={pool} now={now} {...actions} />
+            {isLedgerProvider(provider) && (
+              <LedgerPanel
+                provider={provider}
+                ledgers={ledgers}
+                pool={pool}
+                now={now}
+                {...actions}
+              />
+            )}
             {cardPools.length > 0 && (
               <PoolCard
                 provider={provider}

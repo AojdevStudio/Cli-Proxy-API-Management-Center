@@ -52,6 +52,7 @@ function rateRuns(series: readonly RatePoint[]): ChartPoint[][] {
 
 interface PoolChartProps {
   providerName: string;
+  modelName: string;
   view: PoolView;
   pool: PoolSummary;
   nextReset: PoolNextReset;
@@ -66,6 +67,7 @@ interface PoolChartProps {
 
 export function PoolChart({
   providerName,
+  modelName,
   view,
   pool,
   nextReset,
@@ -225,7 +227,9 @@ export function PoolChart({
   const tickLabel = (value: number) =>
     remaining ? `${Math.round(value)}%` : t('quota_ledger.burn_rate', { rate: formatRate(value) });
   const unrecorded = (
-    <span className={styles.legendMuted}>{t('quota_ledger.legend_fable_unrecorded')}</span>
+    <span className={styles.legendMuted}>
+      {t('quota_ledger.legend_unrecorded', { model: modelName })}
+    </span>
   );
 
   return (
@@ -438,7 +442,7 @@ export function PoolChart({
           {projection ? (
             <span className={styles.legendItem}>
               <span className={styles.swatchProjected} aria-hidden="true" />
-              {recordedByReader
+              {projectedRate !== null
                 ? t('quota_ledger.legend_projected', { scenario })
                 : t('quota_ledger.legend_resets_only')}
             </span>

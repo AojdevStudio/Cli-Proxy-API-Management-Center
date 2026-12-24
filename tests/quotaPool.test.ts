@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { QuotaHistory } from '@/features/quota/history';
-import { ledgerPool, toLedgerEntry } from '@/features/quota/ledger/ledgerModel';
+import { ledgerPool, toPoolEntry } from '@/features/quota/ledger/ledgerModel';
 import { forecastPool, weekPager } from '@/features/quota/ledger/poolControls';
 import {
   POOL_MODELS,
@@ -11,6 +11,11 @@ import {
   summarizePool,
   type PoolCredential,
 } from '@/features/quota/pool';
+import {
+  buildAntigravityQuotaGroups,
+  buildKimiQuotaRows,
+  buildXaiBillingSummary,
+} from '@/utils/quota/builders';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@/utils/time/durations';
 
 const now = Date.UTC(2026, 10, 10, 12);
@@ -81,6 +86,105 @@ describe('poolCredentialOf', () => {
       resetAtMs: null,
       periodMs: WEEK_MS,
     });
+  });
+});
+
+describe('weekly pool inputs', () => {
+  const resetAtMs = now + DAY_MS;
+  const resetTime = new Date(resetAtMs).toISOString();
+
+  test('xAI reports usage in percent and defaults to a week when the start is missing', () => {
+    const billing = buildXaiBillingSummary({
+      currentPeriod: { type: 'weekly', end: resetTime },
+      creditUsagePercent: 23,
+    });
+    const pool = ledgerPool(
+      [
+        {
+          provider: 'xai',
+          entry: { type: 'xai', file: { name: 'xai.json' } },
+          quota: { status: 'success', billing },
+        },
+      ],
+      POOL_MODELS.xai[0].windowId,
+      now
+    );
+    expect(pool.poolPercent).toBe(77);
+    expect(pool.credentials[0].periodMs).toBe(WEEK_MS);
+    expect(pool.nextReset).toMatchObject({ atMs: resetAtMs, gainPercent: 23 });
+  });
+
+  test('Kimi uses only the weekly summary with a positive limit', () => {
+    const kimi = (limit: number) =>
+      ledgerPool(
+        [
+          {
+            provider: 'kimi',
+            entry: { type: 'kimi', file: { name: 'kimi.json' } },
+            quota: {
+              status: 'success',
+              rows: buildKimiQuotaRows({
+                usage: { used: 30, limit, reset_time: resetTime },
+                limits: [
+                  {
+                    window: { duration: 300 },
+                    detail: { used: 1, limit: 5, reset_time: resetTime },
+                  },
+                ],
+                usages: { limit_month_total: { used_ratio: 0.82, reset_time: resetTime } },
+              }),
+            },
+          },
+        ],
+        POOL_MODELS.kimi[0].windowId,
+        now
+      );
+    const pool = kimi(120);
+    expect(pool.poolPercent).toBe(75);
+    expect(pool.credentials[0].periodMs).toBe(WEEK_MS);
+    expect(pool.nextReset).toMatchObject({ atMs: resetAtMs, gainPercent: 25 });
+    expect(kimi(0).credentials).toEqual([]);
+  });
+
+  test('Antigravity keeps weekly fractions left and reset times separate by model group', () => {
+    const groups = buildAntigravityQuotaGroups({
+      groups: [
+        {
+          displayName: 'Claude and GPT models',
+          buckets: [
+            {
+              window: 'week',
+              remainingFraction: 0.31,
+              resetTime: new Date(now + HOUR_MS).toISOString(),
+            },
+          ],
+        },
+        {
+          displayName: 'Gemini Models',
+          buckets: [
+            { window: '5h', remainingFraction: 0.1, resetTime },
+            { window: 'weekly', remainingFraction: 0.82, resetTime },
+          ],
+        },
+      ],
+    });
+    const [gemini, other] = POOL_MODELS.antigravity.map(({ windowId }) =>
+      ledgerPool(
+        [
+          {
+            provider: 'antigravity',
+            entry: { type: 'antigravity', file: { name: 'ag.json' } },
+            quota: { status: 'success', groups },
+          },
+        ],
+        windowId,
+        now
+      )
+    );
+    expect(gemini.poolPercent).toBe(82);
+    expect(gemini.nextReset).toMatchObject({ atMs: resetAtMs, gainPercent: 18 });
+    expect(other.poolPercent).toBe(31);
+    expect(other.nextReset).toMatchObject({ atMs: now + HOUR_MS, gainPercent: 69 });
   });
 });
 
@@ -343,7 +447,7 @@ describe('pool controls', () => {
       { id: 'seven-day-fable', usedPercent: fableUsed, resetAtMs: now + DAY_MS, periodHours: 168 },
     ];
     const ledgers = [windows(69, 42), windows(14, 9)].map((quotaWindows, index) => {
-      const ledger = toLedgerEntry(
+      const ledger = toPoolEntry(
         {
           file: { name: `claude-${index}.json`, type: 'claude', authIndex: `fake-${index}` },
           type: 'claude',
