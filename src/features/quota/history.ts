@@ -30,6 +30,9 @@ export interface QuotaHistory {
   logins: ReadonlyMap<string, LoginHistory>;
 }
 
+/** Older readers reject some providers. Their reset schedules still apply. */
+export type PoolHistory = QuotaHistory | 'unsupported';
+
 export interface RecordedSegment {
   points: [PoolPoint, PoolPoint, ...PoolPoint[]];
   endInclusive: boolean;

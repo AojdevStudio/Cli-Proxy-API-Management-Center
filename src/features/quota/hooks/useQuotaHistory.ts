@@ -3,9 +3,8 @@ import { usageApi } from '@/services/api/usage';
 import type { QuotaHistoryQuery } from '@/services/api/quotaHistoryContract';
 import { useAuthStore, useQuotaStore } from '@/stores';
 import type { UsageResult } from '@/features/usage/types';
-import type { QuotaHistory } from '../history';
-import { LEDGER_PROVIDERS } from '../ledger/ledgerModel';
-import type { PoolProvider } from '../pool';
+import type { PoolHistory, QuotaHistory } from '../history';
+import { POOL_PROVIDERS, type PoolProvider } from '../pool';
 
 const WARMING_RETRY_MS = 2000;
 const FOCUS_DEBOUNCE_MS = 10_000;
@@ -13,6 +12,18 @@ const FOCUS_DEBOUNCE_MS = 10_000;
 const HISTORY_RANGE = '14d';
 
 type HistoryResult = UsageResult<QuotaHistory>;
+
+export function historyForPool(result: HistoryResult): PoolHistory | undefined {
+  if (result.status === 'ready') return result.data;
+  if (
+    result.status === 'offline' &&
+    result.reason.kind === 'reader-error' &&
+    result.reason.status === 400 &&
+    result.reason.error === 'bad_provider'
+  ) {
+    return 'unsupported';
+  }
+}
 
 interface QuotaHistoryLoaderOptions {
   fetch?: (query: Required<QuotaHistoryQuery>) => Promise<HistoryResult>;
@@ -40,7 +51,7 @@ export function createQuotaHistoryLoader({
     const { cacheGeneration } = useQuotaStore.getState();
     const isCurrent = () =>
       requestId === request && cacheGeneration === useQuotaStore.getState().cacheGeneration;
-    LEDGER_PROVIDERS.forEach((provider) => {
+    POOL_PROVIDERS.forEach((provider) => {
       const run = async (allowRetry: boolean) => {
         const result = await fetch({ provider, range: HISTORY_RANGE });
         if (!isCurrent()) return;
@@ -66,7 +77,7 @@ interface Loaded {
 }
 
 export interface QuotaHistoryState {
-  history: Partial<Record<PoolProvider, QuotaHistory>>;
+  history: Partial<Record<PoolProvider, PoolHistory>>;
   reload: () => void;
 }
 
@@ -112,11 +123,11 @@ export function useQuotaHistory(active: boolean): QuotaHistoryState {
   }, [active, reload]);
 
   const history = useMemo(() => {
-    const ready: Partial<Record<PoolProvider, QuotaHistory>> = {};
+    const ready: Partial<Record<PoolProvider, PoolHistory>> = {};
     if (loaded.generation !== generation) return ready;
-    LEDGER_PROVIDERS.forEach((provider) => {
+    POOL_PROVIDERS.forEach((provider) => {
       const result = loaded.results[provider];
-      if (result?.status === 'ready') ready[provider] = result.data;
+      if (result) ready[provider] = historyForPool(result);
     });
     return ready;
   }, [generation, loaded]);

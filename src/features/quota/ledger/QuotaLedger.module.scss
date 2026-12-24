@@ -403,6 +403,10 @@ $y-gutter: 48px;
   gap: 16px 32px;
 }
 
+.poolIdentity {
+  min-width: 0;
+}
+
 .poolName {
   display: flex;
   align-items: center;
@@ -431,6 +435,13 @@ $y-gutter: 48px;
   .segmented {
     align-self: center;
     margin-left: 14px;
+    max-width: calc(100% - 14px);
+
+    .segment {
+      white-space: normal;
+      text-wrap: balance;
+      justify-content: center;
+    }
   }
 }
 
@@ -473,6 +484,7 @@ $y-gutter: 48px;
 /* ---------- Pool chart ---------- */
 
 .chart {
+  container-type: inline-size;
   margin: 12px 0 0;
 }
 
@@ -745,12 +757,27 @@ $y-gutter: 48px;
     padding: 16px;
   }
 
+  .poolFigure .segmented {
+    margin-left: 0;
+    max-width: 100%;
+  }
+
   .poolNumber {
     font-size: 36px;
   }
 
   .poolStats {
     gap: 12px 20px;
+  }
+}
+
+@container (max-width: 650px) {
+  .chartBody {
+    padding-top: 46px;
+  }
+
+  .nowLabel {
+    top: -44px;
   }
 
   .days span:not(:nth-child(3n + 1)) {

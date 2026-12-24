@@ -16,7 +16,7 @@ import { formatRelativeInstant, resolveQuotaErrorMessage } from '@/utils/quota';
 import { getQuotaCacheKey, getQuotaDisplayName } from '@/utils/quota/identity';
 import { MINUTE_MS } from '@/utils/time/durations';
 import { isQuotaRefreshDisabled, type QuotaFileEntry } from '../logic';
-import { POOL_WINDOW_ID, type PoolProvider, type PoolSummary } from '../pool';
+import { POOL_WINDOW_ID, type PoolSummary } from '../pool';
 import { useClaudeResetGrants } from '../providers/claude/ClaudeResetGrants';
 import { CLAUDE_CONFIG } from '../providers/claude/data';
 import { CODEX_CONFIG } from '../providers/codex/data';
@@ -27,11 +27,12 @@ import {
   formatWeekdayTime,
   ledgerLimit,
   type LedgerEntry,
+  type LedgerProvider,
   type LedgerLimit,
 } from './ledgerModel';
 import styles from './QuotaLedger.module.scss';
 
-const I18N_PREFIX: Record<PoolProvider, string> = {
+const I18N_PREFIX: Record<LedgerProvider, string> = {
   claude: CLAUDE_CONFIG.i18nPrefix,
   codex: CODEX_CONFIG.i18nPrefix,
 };
@@ -44,7 +45,7 @@ export interface LedgerActions {
 }
 
 interface LedgerPanelProps extends LedgerActions {
-  provider: PoolProvider;
+  provider: LedgerProvider;
   ledgers: readonly LedgerEntry[];
   pool: PoolSummary;
   now: number;

@@ -7,7 +7,7 @@ import {
   burnOverWindow,
   drainSeries,
   recordedPool,
-  type QuotaHistory,
+  type PoolHistory,
   type RatePoint,
   type RecordedSegment,
 } from '../history';
@@ -71,7 +71,7 @@ export const weekPager = (weekOffset: number, nowMs: number): WeekPager => ({
 export interface PoolForecastInput {
   credentials: readonly PoolCredential[];
   recordedByReader: boolean;
-  history: QuotaHistory | null;
+  history: PoolHistory | null;
   controls: Pick<PoolControls, 'burnWindowHours' | 'futureUsage'>;
   span: { startMs: number; endMs: number };
   nowMs: number;
@@ -95,7 +95,7 @@ export function forecastPool({
   span,
   nowMs,
 }: PoolForecastInput): PoolForecast {
-  if (!recordedByReader) {
+  if (!recordedByReader || history === 'unsupported') {
     return {
       burnPercentPerHour: null,
       projectedPercentPerHour: null,

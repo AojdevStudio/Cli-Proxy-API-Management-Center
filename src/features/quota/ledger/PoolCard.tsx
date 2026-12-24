@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTypeLabel } from '@/features/authFiles/constants';
-import type { QuotaHistory } from '../history';
+import type { PoolHistory } from '../history';
 import type { PoolModel, PoolNextReset, PoolProvider, PoolSummary } from '../pool';
 import { formatMonthDay, formatWeekdayTime } from './ledgerModel';
 import { FUTURE_USAGE_LABEL_KEY, forecastPool, type PoolControls } from './poolControls';
@@ -24,13 +24,15 @@ export interface CardPool {
 const MODEL_LABEL_KEY: Record<PoolModel, string> = {
   all: 'quota_ledger.model_all',
   fable: 'quota_ledger.model_fable',
+  gemini: 'quota_ledger.model_gemini',
+  claude_gpt: 'quota_ledger.model_claude_gpt',
 };
 
 interface PoolCardProps {
   provider: PoolProvider;
-  /** The all-models pool first. Never empty. */
+  /** Available pools in display order. Never empty. */
   pools: readonly CardPool[];
-  history: QuotaHistory | null;
+  history: PoolHistory | null;
   controls: PoolControls;
   span: { startMs: number; endMs: number; days: number };
   now: number;
@@ -44,6 +46,7 @@ export function PoolCard({ provider, pools, history, controls, span, now }: Pool
   // A model's pool drops out when its windows stop loading, so fall back to the first.
   const selected = pools.find((candidate) => candidate.model === model) ?? pools[0];
   const { pool, nextReset, recordedByReader } = selected;
+  const modelName = t(MODEL_LABEL_KEY[selected.model]);
   const { burnWindowHours, futureUsage } = controls;
   const scenario = t(FUTURE_USAGE_LABEL_KEY[futureUsage]);
 
@@ -94,7 +97,7 @@ export function PoolCard({ provider, pools, history, controls, span, now }: Pool
     {
       label: t('quota_ledger.stat_burn', { hours: burnWindowHours }),
       value: !recordedByReader
-        ? t('quota_ledger.burn_not_recorded')
+        ? t('quota_ledger.burn_not_recorded', { model: modelName })
         : burn === null
           ? t('quota_ledger.no_history')
           : t('quota_ledger.burn_rate', { rate: burn.toFixed(1) }),
@@ -120,12 +123,16 @@ export function PoolCard({ provider, pools, history, controls, span, now }: Pool
             <span className={styles.poolCap}>
               {t('quota_ledger.of_cap', { cap: pool.capPercent })}
             </span>
+            {pools.length === 1 && selected.model !== 'all' && (
+              <span className={styles.poolCap}>{modelName}</span>
+            )}
             {pools.length > 1 && (
               <Segmented
                 ariaLabel={t('quota_ledger.model_label')}
                 options={pools.map((candidate) => ({
                   value: candidate.model,
-                  label: t(MODEL_LABEL_KEY[candidate.model], {
+                  label: t('quota_ledger.model_percent', {
+                    model: t(MODEL_LABEL_KEY[candidate.model]),
                     percent: Math.round(candidate.pool.poolPercent),
                   }),
                 }))}
@@ -146,6 +153,7 @@ export function PoolCard({ provider, pools, history, controls, span, now }: Pool
       </div>
       <PoolChart
         providerName={providerName}
+        modelName={modelName}
         view={controls.view}
         pool={pool}
         nextReset={nextReset}
